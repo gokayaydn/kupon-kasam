@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6d4aff">
+<link rel="manifest" href="manifest.json">
+<title>Kupon Kasam</title>
+<style>
+:root{--bg:#f6f4ff;--card:#fff;--ink:#211b35;--muted:#746d85;--accent:#6d4aff;--line:#e8e3f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#6d4aff,#9a70ff);color:white;padding:26px 18px 22px;border-radius:0 0 24px 24px}
+header h1{margin:0;font-size:27px}header p{margin:6px 0 0;opacity:.9}
+main{max-width:760px;margin:auto;padding:16px}
+.toolbar{display:flex;gap:8px;margin:10px 0 14px}input,select,textarea,button{font:inherit;border-radius:12px;padding:12px;border:1px solid var(--line)}
+input,select,textarea{background:white;color:var(--ink);width:100%}button{background:var(--accent);color:white;border:0;font-weight:650;cursor:pointer}.secondary{background:#eee9ff;color:#4e36bd}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}.stat,.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}.stat b{display:block;font-size:24px}.stat span,.muted{color:var(--muted);font-size:13px}
+.panel{margin:12px 0}.panel h2{font-size:17px;margin:0 0 12px}.row{display:flex;gap:8px;margin:8px 0}.row>*{min-width:0;flex:1}
+.list{display:grid;gap:10px}.coupon-top{display:flex;justify-content:space-between;gap:8px}.code{font-size:19px;font-weight:800;letter-spacing:.5px;margin:9px 0}.tag{font-size:12px;background:#f0ecff;color:#5539c6;border-radius:20px;padding:5px 8px;display:inline-block}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.actions button{font-size:13px;padding:9px 11px}.empty{text-align:center;color:var(--muted);padding:24px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 5px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>💜 Kupon Kasam</h1><p>Kuponların tek yerde, elinin altında.</p></header>
+<main>
+<div class="grid">
+ <div class="stat"><b id="total">0</b><span>Toplam kupon</span></div>
+ <div class="stat"><b id="active">0</b><span>Aktif kupon</span></div>
+ <div class="stat"><b id="fav">0</b><span>Favoriler</span></div>
+ <div class="stat"><b id="used">0</b><span>Kullanılan</span></div>
+</div>
+<div class="toolbar"><input id="search" placeholder="Kupon veya kategori ara…"><button id="addBtn">+ Ekle</button></div>
+<section class="panel" id="formPanel" hidden>
+<h2 id="formTitle">Yeni kupon</h2>
+<form id="couponForm">
+<input type="hidden" id="editId">
+<label>Kupon kodu *</label><input id="code" required placeholder="Örn. HOSGELDIN200">
+<div class="row"><div><label>Mağaza / kategori</label><input id="store" placeholder="Yemeksepeti"></div><div><label>Alt kategori / fırsat</label><input id="category" placeholder="500 TL üzeri 200 TL"></div></div>
+<div class="row"><div><label>Son kullanma tarihi</label><input id="expiry" type="date"></div><div><label>İndirim / açıklama</label><input id="details" placeholder="200 TL indirim"></div></div>
+<label>Not</label><textarea id="note" rows="2" placeholder="Ek bilgiler…"></textarea>
+<div class="actions"><button type="submit">Kaydet</button><button type="button" class="secondary" id="cancelBtn">Vazgeç</button></div>
+</form>
+</section>
+<section class="panel">
+<div class="row"><select id="filter"><option value="all">Tüm kuponlar</option><option value="active">Aktif</option><option value="used">Kullanılan</option><option value="fav">Favoriler</option></select><select id="sort"><option value="new">En yeni</option><option value="expiry">Son kullanma tarihi</option></select></div>
+<div class="list" id="list"></div>
+</section>
+<section class="panel">
+<h2>Yedekleme</h2><p class="muted">Kuponların bu tarayıcıda saklanır. Telefon değiştirirken veya tarayıcı verilerini silmeden önce yedek al.</p>
+<div class="actions"><button id="exportBtn">Yedeği indir</button><button class="secondary" id="importBtn">Yedek yükle</button><input id="fileInput" type="file" accept="application/json" hidden></div>
+</section>
+<p class="muted">Veriler bu cihazın tarayıcısında tutulur. Uygulama hesabı veya sunucusu yoktur.</p>
+</main>
+<script>
+const KEY='kupon-kasam-v1'; let coupons=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(coupons));render()}
+function dateText(d){if(!d)return 'Tarih belirtilmedi';return new Date(d+'T00:00:00').toLocaleDateString('tr-TR')}
+function render(){
+ $('total').textContent=coupons.length;$('active').textContent=coupons.filter(x=>!x.used).length;$('fav').textContent=coupons.filter(x=>x.fav).length;$('used').textContent=coupons.filter(x=>x.used).length;
+ let q=$('search').value.toLocaleLowerCase('tr'),f=$('filter').value;
+ let arr=coupons.filter(x=>[x.code,x.store,x.category,x.details,x.note].join(' ').toLocaleLowerCase('tr').includes(q));
+ if(f==='active')arr=arr.filter(x=>!x.used);if(f==='used')arr=arr.filter(x=>x.used);if(f==='fav')arr=arr.filter(x=>x.fav);
+ if($('sort').value==='expiry')arr.sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999'));else arr.sort((a,b)=>b.created-a.created);
+ $('list').innerHTML=arr.length?'':'<div class="empty">Henüz kupon yok. İlk kuponunu ekleyebilirsin. 💜</div>';
+ arr.forEach(x=>{let el=document.createElement('article');el.className='card';el.innerHTML=`<div class="coupon-top"><span class="tag">${esc(x.store||'Genel')}${x.category?' · '+esc(x.category):''}</span><span>${x.fav?'⭐':''} ${x.used?'✓ Kullanıldı':''}</span></div><div class="code">${esc(x.code)}</div><div>${esc(x.details||'')}</div><p class="muted">Son tarih: ${dateText(x.expiry)}${x.note?' · '+esc(x.note):''}</p><div class="actions"><button data-act="copy" data-id="${x.id}">Kodu kopyala</button><button class="secondary" data-act="fav" data-id="${x.id}">${x.fav?'Favoriden çıkar':'Favori'}</button><button class="secondary" data-act="used" data-id="${x.id}">${x.used?'Aktif yap':'Kullanıldı'}</button><button class="secondary" data-act="edit" data-id="${x.id}">Düzenle</button><button class="secondary" data-act="del" data-id="${x.id}">Sil</button></div>`;$('list').append(el)});
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function openForm(x){$('couponForm').reset();$('editId').value=x?.id||'';$('formTitle').textContent=x?'Kuponu düzenle':'Yeni kupon';if(x){['code','store','category','expiry','details','note'].forEach(k=>$(k).value=x[k]||'')}$('formPanel').hidden=false;$('formPanel').scrollIntoView({behavior:'smooth'})}
+$('addBtn').onclick=()=>openForm();$('cancelBtn').onclick=()=>$('formPanel').hidden=true;
+$('couponForm').onsubmit=e=>{e.preventDefault();let id=$('editId').value;let old=coupons.find(x=>x.id===id);let x={id:id||String(Date.now()),created:old?.created||Date.now(),fav:old?.fav||false,used:old?.used||false};['code','store','category','expiry','details','note'].forEach(k=>x[k]=$(k).value.trim());if(old)coupons=coupons.map(a=>a.id===id?x:a);else coupons.push(x);$('formPanel').hidden=true;save()};
+$('list').onclick=async e=>{let b=e.target.closest('button');if(!b)return;let x=coupons.find(a=>a.id===b.dataset.id);if(!x)return;switch(b.dataset.act){case'copy':try{await navigator.clipboard.writeText(x.code);b.textContent='Kopyalandı!'}catch{alert('Kopyalama desteklenmedi: '+x.code)}break;case'fav':x.fav=!x.fav;save();break;case'used':x.used=!x.used;save();break;case'edit':openForm(x);break;case'del':if(confirm('Bu kupon silinsin mi?')){coupons=coupons.filter(a=>a.id!==x.id);save()}break}};
+['search','filter','sort'].forEach(k=>$(k).addEventListener('input',render));
+$('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(coupons,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kupon-kasam-yedek.json';a.click();URL.revokeObjectURL(a.href)};
+$('importBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{try{let data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw 0;if(confirm('Mevcut kuponların yerine yedek yüklensin mi?')){coupons=data;save()}}catch{alert('Yedek dosyası okunamadı.')}e.target.value=''};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>

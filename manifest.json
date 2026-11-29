@@ -1,0 +1,9 @@
+{
+  "name": "Kupon Kasam",
+  "short_name": "Kupon Kasam",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ff",
+  "theme_color": "#6d4aff",
+  "lang": "tr"
+}
